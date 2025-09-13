@@ -1,0 +1,180 @@
+import spacy
+
+# Load the English NLP model
+nlp = spacy.load("en_core_web_sm")
+
+def get_user_intent(query):
+    """Analyzes a user's query to determine their intent."""
+    doc = nlp(query.lower())
+    
+    # Check for keywords to identify intent
+    if "recommend" in doc.text or "find" in doc.text or "looking for" in doc.text:
+        return "product_search"
+    elif "deal" in doc.text or "discount" in doc.text or "offer" in doc.text:
+        return "deal_request"
+    elif "store" in doc.text or "market" in doc.text or "location" in doc.text:
+        return "store_location"
+    else:
+        return "general_query"
+
+def extract_entities(query, intent):
+    """Extracts relevant entities (e.g., product name) from the query."""
+    doc = nlp(query)
+    entities = {}
+
+    if intent == "product_search":
+        # Look for a noun or a compound noun to represent the product
+        product = [token.text for token in doc if token.pos_ == "NOUN" and "recommend" not in token.text.lower()]
+        if product:
+            entities['product'] = " ".join(product)
+            
+    # Additional logic for other intents can be added here
+    
+    return entities
+
+# Example Usage
+user_query = "I'm looking for fresh local tomatoes."
+intent = get_user_intent(user_query)
+entities = extract_entities(user_query, intent)
+
+print(f"User Query: {user_query}")
+print(f"Detected Intent: {intent}")
+print(f"Extracted Entities: {entities}")
+import pandas as pd
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.metrics.pairwise import linear_kernel
+
+def recommend_products(query, products_df):
+    """
+    Recommends products based on a user's query using content-based filtering.
+    """
+    
+    # Combine product name and description into a single feature string
+    products_df['combined_features'] = products_df['name'] + " " + products_df['description']
+
+    # Create a TF-IDF vectorizer to convert text to a matrix of TF-IDF features
+    tfidf_vectorizer = TfidfVectorizer(stop_words='english')
+    tfidf_matrix = tfidf_vectorizer.fit_transform(products_df['combined_features'])
+
+    # Transform the user query into a TF-IDF vector
+    query_vector = tfidf_vectorizer.transform([query])
+
+    # Compute the cosine similarity between the query and all products
+    cosine_similarities = linear_kernel(query_vector, tfidf_matrix).flatten()
+
+    # Get the top 5 most similar products
+    top_5_indices = cosine_similarities.argsort()[-5:][::-1]
+
+    # Return the recommended products
+    recommendations = products_df.iloc[top_5_indices][['name', 'price', 'description', 'location']]
+    return recommendations
+
+# Create a dummy DataFrame of local market products
+data = {
+    'product_id': [1, 2, 3, 4, 5, 6],
+    'name': ['Organic Tomatoes', 'Fresh Honey', 'Artisan Bread', 'Local Eggs', 'Sweet Potatoes', 'Goat Cheese'],
+    'description': ['Juicy, red organic tomatoes from a nearby farm.', 'Pure, raw honey from local beehives.', 'Hand-made sourdough bread, baked fresh today.', 'Farm-fresh free-range eggs.', 'Locally grown sweet potatoes, perfect for roasting.', 'Creamy goat cheese from the local dairy.'],
+    'price': [3.50, 8.00, 4.25, 5.00, 2.75, 6.50],
+    'location': ['Market Stall 1', 'Market Stall 5', 'Market Stall 2', 'Market Stall 3', 'Market Stall 4', 'Market Stall 6']
+}
+products_df = pd.DataFrame(data)
+
+# Example Usage
+user_query = "tomatoes from a farm"
+recommendations = recommend_products(user_query, products_df)
+
+print(f"Recommendations for '{user_query}':")
+print(recommendations.to_string(index=False))
+import pandas as pd
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.metrics.pairwise import linear_kernel
+import spacy
+
+# --- Data and Model Setup (from above snippets) ---
+try:
+    nlp = spacy.load("en_core_web_sm")
+except:
+    print("SpaCy model not found. Please run 'python -m spacy download en_core_web_sm'")
+    exit()
+
+data = {
+    'product_id': [1, 2, 3, 4, 5, 6],
+    'name': ['Organic Tomatoes', 'Fresh Honey', 'Artisan Bread', 'Local Eggs', 'Sweet Potatoes', 'Goat Cheese'],
+    'description': ['Juicy, red organic tomatoes from a nearby farm.', 'Pure, raw honey from local beehives.', 'Hand-made sourdough bread, baked fresh today.', 'Farm-fresh free-range eggs.', 'Locally grown sweet potatoes, perfect for roasting.', 'Creamy goat cheese from the local dairy.'],
+    'price': [3.50, 8.00, 4.25, 5.00, 2.75, 6.50],
+    'location': ['Market Stall 1', 'Market Stall 5', 'Market Stall 2', 'Market Stall 3', 'Market Stall 4', 'Market Stall 6']
+}
+products_df = pd.DataFrame(data)
+
+# --- Functions (from above snippets) ---
+def get_user_intent(query):
+    doc = nlp(query.lower())
+    if "recommend" in doc.text or "find" in doc.text or "looking for" in doc.text:
+        return "product_search"
+    elif "deal" in doc.text or "discount" in doc.text or "offer" in doc.text:
+        return "deal_request"
+    elif "store" in doc.text or "market" in doc.text or "location" in doc.text:
+        return "store_location"
+    else:
+        return "general_query"
+
+def recommend_products(query, products_df):
+    products_df['combined_features'] = products_df['name'] + " " + products_df['description']
+    tfidf_vectorizer = TfidfVectorizer(stop_words='english')
+    tfidf_matrix = tfidf_vectorizer.fit_transform(products_df['combined_features'])
+    query_vector = tfidf_vectorizer.transform([query])
+    cosine_similarities = linear_kernel(query_vector, tfidf_matrix).flatten()
+    top_5_indices = cosine_similarities.argsort()[-5:][::-1]
+    recommendations = products_df.iloc[top_5_indices][['name', 'price', 'description', 'location']]
+    return recommendations
+
+# --- Main Assistant Logic ---
+def run_assistant():
+    print("Hello! I'm your local market assistant. How can I help you today? 🥕")
+    print("Example queries: 'Find me some fresh tomatoes', 'Are there any deals on honey?', 'Where is the bread stall?'")
+    
+    while True:
+        user_query = input("\nYour query: ")
+        
+        if user_query.lower() in ['exit', 'quit', 'bye']:
+            print("Goodbye! See you next time.")
+            break
+            
+        intent = get_user_intent(user_query)
+
+        if intent == "product_search":
+            print("\nSearching for products...")
+            recommendations = recommend_products(user_query, products_df)
+            
+            if not recommendations.empty:
+                print("\nHere are some recommendations for you:")
+                print(recommendations.to_string(index=False))
+            else:
+                print("Sorry, I couldn't find any products matching your query.")
+
+        elif intent == "deal_request":
+            # This is a placeholder for a real-world deals database
+            print("Checking for current deals... 🤑")
+            # In a real system, you'd query a database of special offers
+            deals = products_df[products_df['price'] < 4]
+            if not deals.empty:
+                print("\nHere are some items on sale today:")
+                print(deals[['name', 'price', 'location']].to_string(index=False))
+            else:
+                print("Sorry, there are no special deals at the moment.")
+
+        elif intent == "store_location":
+            # This is a placeholder for a real-world location-based search
+            print("Looking for the location...")
+            if "bread" in user_query.lower():
+                print("The Artisan Bread stall is located at Market Stall 2.")
+            elif "honey" in user_query.lower():
+                print("The Fresh Honey is at Market Stall 5.")
+            else:
+                print("I'm sorry, I don't have location information for that item.")
+
+        else:
+            print("I'm sorry, I don't understand that request. Please try a different query.")
+
+# Run the assistant
+run_assistant()
